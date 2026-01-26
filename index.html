@@ -15,101 +15,104 @@
             background: #fff;
             border-radius: 16px;
             box-shadow: 0 6px 32px rgba(0,0,0,0.10), 0 1.5px 4px rgba(0,0,0,0.03);
-            padding: 32px 28px 24px 28px;
-            max-width: 950px;
-            margin: 40px auto;
+            padding: 24px;
+            width: 96%;
+            max-width: 1800px;
+            margin: 20px auto;
+            box-sizing: border-box;
         }
         h1 {
-            font-size: 2.1rem;
+            font-size: 1.8rem;
             font-weight: 600;
             color: #2d3a4a;
-            margin-bottom: 18px;
+            margin-bottom: 12px;
             letter-spacing: 0.5px;
         }
         #controls {
-            margin-bottom: 18px;
+            margin-bottom: 12px;
             display: flex;
             flex-wrap: wrap;
-            gap: 10px;
+            gap: 8px;
             align-items: center;
+            justify-content: flex-start;
         }
         #controls input[type="color"] {
             border: none;
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
             cursor: pointer;
-            margin-right: 4px;
+            margin-right: 0;
+            padding: 0;
+            background: none;
         }
         #controls input[type="number"] {
             width: 60px;
-            padding: 6px 8px;
+            padding: 8px;
             border-radius: 6px;
-            border: 1px solid #e0e0e0;
+            border: 1px solid #c3cfe2;
             background: #f8fafc;
-            font-size: 1rem;
-            margin-right: 4px;
+            font-size: 0.95rem;
+            margin-right: 0;
         }
         .action-button {
-            padding: 10px 22px;
-            border-radius: 8px;
+            padding: 8px 16px;
+            border-radius: 6px;
             border: none;
             background: #2d3a4a;
             color: #fff;
             font-weight: 500;
-            font-size: 1rem;
-            margin: 4px 2px;
+            font-size: 0.95rem;
+            margin: 0;
             cursor: pointer;
             transition: background 0.2s;
-            min-width: 120px;
+            flex-grow: 1;
+            text-align: center;
+            max-width: 200px;
         }
         .action-button:hover, .action-button:focus {
             background: #46607a;
         }
         #svg-canvas {
             max-width: 100%;
+            height: auto;
             display: block;
             margin: 0 auto;
-            border-radius: 10px;
+            border-radius: 8px;
             box-shadow: 0 2px 12px rgba(44,62,80,0.07);
             background: #fff;
+            border: 1px solid #edf2f7;
         }
         .selected-shape {
             stroke: #007bff;
             stroke-width: 3;
         }
         @media (max-width: 900px) {
+            body {
+                background: #fff;
+                padding: 0;
+            }
             .container {
-                max-width: 98vw;
-                padding: 18px 2vw 16px 2vw;
+                width: 100%;
+                max-width: 100%;
+                margin: 0;
+                border-radius: 0;
+                box-shadow: none;
+                padding: 12px;
+                min-height: 100vh;
             }
-        }
-        @media (max-width: 700px) {
             h1 {
-                font-size: 1.3rem;
-            }
-            #controls {
-                flex-direction: column;
-                gap: 7px;
-                align-items: stretch;
+                font-size: 1.4rem;
+                text-align: center;
             }
             .action-button {
-                width: 100%;
-                min-width: unset;
-                font-size: 1rem;
+                max-width: none;
+                flex-grow: 1;
+                font-size: 0.9rem;
             }
-            #svg-canvas {
-                max-width: 100vw;
-            }
-        }
-        @media (max-width: 480px) {
-            .container {
-                padding: 8px 2vw 8px 2vw;
-            }
-            #controls input[type="number"] {
-                width: 100%;
-                margin-right: 0;
+            #controls {
+                gap: 6px;
+                justify-content: stretch;
             }
         }
     </style>
@@ -157,6 +160,19 @@ const pasteButton = document.getElementById('paste-button');
 const copyImageButton = document.getElementById('copy-image-button');
 const cameraInput = document.getElementById('camera-input');
 
+// Helper para converter coordenadas da tela para coordenadas do SVG (considerando viewBox/zoom)
+function getSVGPoint(event) {
+    const pt = svg.createSVGPoint();
+    if (event.touches && event.touches.length) {
+        pt.x = event.touches[0].clientX;
+        pt.y = event.touches[0].clientY;
+    } else {
+        pt.x = event.clientX;
+        pt.y = event.clientY;
+    }
+    return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+
 let isBalloonMode = true;
 let numberCounter = 1;
 let numbers = [];
@@ -170,48 +186,30 @@ function processImage(file) {
     reader.onload = (e) => {
         const img = new window.Image();
         img.onload = function() {
-            const svgDefaultWidth = 800;
-            const svgDefaultHeight = 600;
-            let newWidth = img.width;
-            let newHeight = img.height;
-            let scale = 1;
-            let canvas, ctx;
+            // Defina limites máximos razoáveis para a área de edição
+            const maxWidth = 1200;
+            const maxHeight = 900;
+            
+            // Calcula a escala para garantir que a imagem caiba completamente ("contain")
+            // sem exceder a largura ou altura máxima, mantendo a proporção.
+            // Se a imagem for menor que os limites, mantém o tamanho original (scale 1).
+            const scale = Math.min(maxWidth / img.width, maxHeight / img.height, 1);
+            
+            const newWidth = Math.round(img.width * scale);
+            const newHeight = Math.round(img.height * scale);
 
-            // Se a imagem for maior que o SVG, escala e ajusta SVG/canvas
-            if (img.width > svgDefaultWidth || img.height > svgDefaultHeight) {
-                if (img.height > img.width) {
-                    // Vertical: escala pela largura
-                    scale = svgDefaultWidth / img.width;
-                    newWidth = svgDefaultWidth;
-                    newHeight = img.height * scale;
-                } else {
-                    // Horizontal: escala pela altura
-                    scale = svgDefaultHeight / img.height;
-                    newHeight = svgDefaultHeight;
-                    newWidth = img.width * scale;
-                }
-                canvas = document.createElement('canvas');
-                canvas.width = Math.round(newWidth);
-                canvas.height = Math.round(newHeight);
-                ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, newWidth, newHeight);
+            const canvas = document.createElement('canvas');
+            canvas.width = newWidth;
+            canvas.height = newHeight;
+            const ctx = canvas.getContext('2d');
+            
+            // Desenha a imagem ocupando exatamente o tamanho do canvas (sem bordas extras)
+            ctx.drawImage(img, 0, 0, newWidth, newHeight);
 
-                svg.setAttribute('width', Math.round(newWidth));
-                svg.setAttribute('height', Math.round(newHeight));
-            } else {
-                // Imagem menor: canvas e imagem centralizados no SVG padrão
-                canvas = document.createElement('canvas');
-                canvas.width = svgDefaultWidth;
-                canvas.height = svgDefaultHeight;
-                ctx = canvas.getContext('2d');
-                ctx.clearRect(0, 0, svgDefaultWidth, svgDefaultHeight);
-                const offsetX = (svgDefaultWidth - img.width) / 2;
-                const offsetY = (svgDefaultHeight - img.height) / 2;
-                ctx.drawImage(img, offsetX, offsetY, img.width, img.height);
-
-                svg.setAttribute('width', svgDefaultWidth);
-                svg.setAttribute('height', svgDefaultHeight);
-            }
+            // Ajusta o SVG para ter exatamente o tamanho da imagem final
+            svg.setAttribute('width', newWidth);
+            svg.setAttribute('height', newHeight);
+            svg.setAttribute('viewBox', `0 0 ${newWidth} ${newHeight}`);
 
             backgroundImage = canvas.toDataURL('image/png');
             renderSVG();
@@ -274,9 +272,9 @@ svg.addEventListener('click', (event) => {
     }
 
     // Se não clicou em shape, cria novo marcador
-    const rect = svg.getBoundingClientRect();
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
+    const loc = getSVGPoint(event);
+    const x = loc.x;
+    const y = loc.y;
     numbers.push({
         number: numberCounter,
         x, y,
@@ -331,9 +329,9 @@ svg.addEventListener('mousedown', (event) => {
             : event.target.previousSibling.dataset.idx;
         dragIdx = parseInt(idx);
         const n = numbers[dragIdx];
-        const rect = svg.getBoundingClientRect();
-        const mouseX = event.clientX - rect.left;
-        const mouseY = event.clientY - rect.top;
+        const loc = getSVGPoint(event);
+        const mouseX = loc.x;
+        const mouseY = loc.y;
         dragOffset.x = mouseX - n.x;
         dragOffset.y = mouseY - n.y;
         event.preventDefault();
@@ -343,9 +341,9 @@ svg.addEventListener('mousedown', (event) => {
 // Arrastando
 svg.addEventListener('mousemove', (event) => {
     if (dragIdx !== null) {
-        const rect = svg.getBoundingClientRect();
-        const mouseX = event.clientX - rect.left;
-        const mouseY = event.clientY - rect.top;
+        const loc = getSVGPoint(event);
+        const mouseX = loc.x;
+        const mouseY = loc.y;
         numbers[dragIdx].x = mouseX - dragOffset.x;
         numbers[dragIdx].y = mouseY - dragOffset.y;
         renderSVG();
@@ -370,9 +368,9 @@ svg.addEventListener('touchstart', (event) => {
             : target.previousSibling.dataset.idx;
         dragIdx = parseInt(idx);
         const n = numbers[dragIdx];
-        const rect = svg.getBoundingClientRect();
-        const touchX = touch.clientX - rect.left;
-        const touchY = touch.clientY - rect.top;
+        const loc = getSVGPoint(event);
+        const touchX = loc.x;
+        const touchY = loc.y;
         dragOffset.x = touchX - n.x;
         dragOffset.y = touchY - n.y;
         event.preventDefault();
@@ -381,10 +379,9 @@ svg.addEventListener('touchstart', (event) => {
 
 svg.addEventListener('touchmove', (event) => {
     if (dragIdx !== null) {
-        const touch = event.touches[0];
-        const rect = svg.getBoundingClientRect();
-        const touchX = touch.clientX - rect.left;
-        const touchY = touch.clientY - rect.top;
+        const loc = getSVGPoint(event);
+        const touchX = loc.x;
+        const touchY = loc.y;
         numbers[dragIdx].x = touchX - dragOffset.x;
         numbers[dragIdx].y = touchY - dragOffset.y;
         renderSVG();
@@ -507,18 +504,7 @@ document.addEventListener('paste', (event) => {
     for (let i = 0; i < items.length; i++) {
         if (items[i].type.indexOf('image') !== -1) {
             const file = items[i].getAsFile();
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const img = new window.Image();
-                img.onload = function() {
-                    svg.setAttribute('width', img.naturalWidth);
-                    svg.setAttribute('height', img.naturalHeight);
-                    backgroundImage = e.target.result;
-                    renderSVG();
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
+            processImage(file);
             event.preventDefault();
             break;
         }
