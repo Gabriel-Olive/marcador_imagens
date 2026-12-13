@@ -28,21 +28,33 @@
             margin-bottom: 12px;
             letter-spacing: 0.5px;
         }
+        .subtitle {
+            color: #46607a;
+            margin-top: -10px;
+            margin-bottom: 20px;
+            font-size: 1.1rem;
+        }
         #controls {
-            margin-bottom: 12px;
+            margin-bottom: 8px;
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
-            align-items: center;
+            align-items: flex-end;
             justify-content: flex-start;
+        }
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            font-size: 0.75rem;
+            color: #46607a;
         }
         #controls input[type="color"] {
             border: none;
             width: 40px;
-            height: 40px;
+            height: 36px;
             border-radius: 8px;
             cursor: pointer;
-            margin-right: 0;
             padding: 0;
             background: none;
         }
@@ -53,7 +65,6 @@
             border: 1px solid #c3cfe2;
             background: #f8fafc;
             font-size: 0.95rem;
-            margin-right: 0;
         }
         .action-button {
             padding: 8px 16px;
@@ -61,17 +72,39 @@
             border: none;
             background: #2d3a4a;
             color: #fff;
+            font-family: inherit;
             font-weight: 500;
             font-size: 0.95rem;
             margin: 0;
             cursor: pointer;
-            transition: background 0.2s;
+            transition: background 0.2s, opacity 0.2s;
             flex-grow: 1;
             text-align: center;
             max-width: 200px;
+            min-height: 36px;
         }
-        .action-button:hover, .action-button:focus {
+        .action-button:hover, .action-button:focus-visible {
             background: #46607a;
+        }
+        .action-button.secondary {
+            background: #e2e8f0;
+            color: #2d3a4a;
+        }
+        .action-button.secondary:hover, .action-button.secondary:focus-visible {
+            background: #cbd5e1;
+        }
+        .action-button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        #hint {
+            font-size: 0.85rem;
+            color: #64748b;
+            margin: 0 0 12px;
+        }
+        #canvas-wrapper.drop-target #svg-canvas {
+            outline: 3px dashed #46607a;
+            outline-offset: 4px;
         }
         #svg-canvas {
             max-width: 100%;
@@ -82,10 +115,25 @@
             box-shadow: 0 2px 12px rgba(44,62,80,0.07);
             background: #fff;
             border: 1px solid #edf2f7;
+            cursor: crosshair;
+            user-select: none;
+            -webkit-user-select: none;
         }
-        .selected-shape {
+        .marker {
+            cursor: grab;
+            touch-action: none;
+        }
+        .marker.dragging {
+            cursor: grabbing;
+        }
+        .marker.selected .shape {
             stroke: #007bff;
             stroke-width: 3;
+        }
+        .empty-hint {
+            fill: #94a3b8;
+            font-size: 20px;
+            pointer-events: none;
         }
         @media (max-width: 900px) {
             body {
@@ -120,432 +168,573 @@
 <body>
 <div class="container">
     <h1>Pointly</h1>
-    <p style="color:#46607a; margin-top:-10px; margin-bottom:20px; font-size:1.1rem;">
-        Marque, numere e destaque pontos em imagens de forma simples e elegante.
-    </p>
+    <p class="subtitle">Marque, numere e destaque pontos em imagens de forma simples e elegante.</p>
     <div id="controls">
-        <input type="color" id="shape-color" value="#ff4d4f">
-        <input type="color" id="text-color" value="#ffffff">
-        <input type="number" id="circle-size" min="10" max="50" value="28">
-        <input type="number" id="balloon-width" min="100" max="300" value="200">
-        <input type="number" id="text-size" min="8" max="30" value="16">
+        <label class="field">Marcador
+            <input type="color" id="shape-color" value="#ff4d4f">
+        </label>
+        <label class="field">Texto
+            <input type="color" id="text-color" value="#ffffff">
+        </label>
+        <label class="field">Círculo
+            <input type="number" id="circle-size" min="10" max="80" value="28">
+        </label>
+        <label class="field">Fonte
+            <input type="number" id="text-size" min="8" max="40" value="16">
+        </label>
         <button id="mode-toggle" class="action-button">Alternar para Círculos</button>
-        <label class="action-button" for="image-input" style="display:inline-block; cursor:pointer;">
-            Escolher Imagem
-            <input type="file" id="image-input" accept="image/*" style="display:none;">
-        </label>
-        <label class="action-button" for="camera-input" style="display:inline-block; cursor:pointer;">
-            Tirar Foto
-            <input type="file" id="camera-input" accept="image/*" capture="environment" style="display:none;">
-        </label>
-        <button id="clear-button" class="action-button">Limpar Números</button>
-        <button id="save-button" class="action-button">Salvar Imagem</button>
+        <button id="open-image-button" class="action-button">Escolher Imagem</button>
+        <button id="camera-button" class="action-button">Tirar Foto</button>
         <button id="paste-button" class="action-button">Colar Imagem</button>
+        <button id="undo-button" class="action-button secondary" title="Ctrl+Z">Desfazer</button>
+        <button id="delete-button" class="action-button secondary" title="Delete">Excluir Selecionado</button>
+        <button id="clear-button" class="action-button secondary">Limpar Números</button>
+        <button id="save-button" class="action-button">Salvar Imagem</button>
         <button id="copy-image-button" class="action-button">Copiar Imagem</button>
+        <input type="file" id="image-input" accept="image/*" hidden>
+        <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
     </div>
-    <svg id="svg-canvas" width="800" height="600"></svg>
+    <p id="hint">
+        Clique para adicionar • arraste para mover • clique para selecionar e clique de novo num balão selecionado para editar o texto •
+        Delete exclui • Esc desmarca • Ctrl+Z desfaz
+    </p>
+    <div id="canvas-wrapper">
+        <svg id="svg-canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
 </div>
 <script>
-const svg = document.getElementById('svg-canvas');
-const imageInput = document.getElementById('image-input');
-const shapeColorInput = document.getElementById('shape-color');
-const textColorInput = document.getElementById('text-color');
-const circleSizeInput = document.getElementById('circle-size');
-const balloonWidthInput = document.getElementById('balloon-width');
-const textSizeInput = document.getElementById('text-size');
-const modeToggle = document.getElementById('mode-toggle');
-const clearButton = document.getElementById('clear-button');
-const saveButton = document.getElementById('save-button');
-const pasteButton = document.getElementById('paste-button');
-const copyImageButton = document.getElementById('copy-image-button');
-const cameraInput = document.getElementById('camera-input');
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const MAX_VIEW_W = 1200;          // tamanho máximo da área de edição
+const MAX_VIEW_H = 900;
+const MAX_EXPORT_SIDE = 4096;     // limite do lado maior na exportação
+const MAX_EXPORT_PIXELS = 16e6;   // limite de pixels do canvas (iOS)
+const DRAG_THRESHOLD = 4;         // px de tela antes de considerar arrasto
+const HISTORY_LIMIT = 100;
+const BALLOON_PAD_X = 20;
+const BALLOON_PAD_Y = 16;
+const FONT_FAMILY = 'Segoe UI, Arial, sans-serif';
 
-// Helper para converter coordenadas da tela para coordenadas do SVG (considerando viewBox/zoom)
-function getSVGPoint(event) {
-    const pt = svg.createSVGPoint();
-    if (event.touches && event.touches.length) {
-        pt.x = event.touches[0].clientX;
-        pt.y = event.touches[0].clientY;
-    } else {
-        pt.x = event.clientX;
-        pt.y = event.clientY;
-    }
+const $ = (id) => document.getElementById(id);
+const svg = $('svg-canvas');
+const canvasWrapper = $('canvas-wrapper');
+const imageInput = $('image-input');
+const cameraInput = $('camera-input');
+const shapeColorInput = $('shape-color');
+const textColorInput = $('text-color');
+const circleSizeInput = $('circle-size');
+const textSizeInput = $('text-size');
+const modeToggle = $('mode-toggle');
+const openImageButton = $('open-image-button');
+const cameraButton = $('camera-button');
+const pasteButton = $('paste-button');
+const undoButton = $('undo-button');
+const deleteButton = $('delete-button');
+const clearButton = $('clear-button');
+const saveButton = $('save-button');
+const copyImageButton = $('copy-image-button');
+
+// ---------- Estado ----------
+let isBalloonMode = true;
+let markers = [];            // { number, x, y, description, color }
+let numberCounter = 1;
+let selectedIdx = null;
+let defaultColor = shapeColorInput.value;
+let viewW = 800;
+let viewH = 600;
+let sourceCanvas = null;     // imagem de fundo em resolução de exportação
+let backgroundUrl = null;
+let pointer = null;          // interação em andamento
+let colorEditPending = false;
+const undoStack = [];
+
+// ---------- Camadas do SVG ----------
+function createSvgEl(tag, attrs = {}) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+}
+
+const bgLayer = createSvgEl('image', { x: 0, y: 0, preserveAspectRatio: 'none', display: 'none' });
+const markersLayer = createSvgEl('g');
+const emptyHint = createSvgEl('text', { class: 'empty-hint', 'text-anchor': 'middle', 'dominant-baseline': 'central' });
+emptyHint.textContent = 'Escolha, cole (Ctrl+V), arraste ou fotografe uma imagem';
+svg.append(bgLayer, emptyHint, markersLayer);
+
+function setViewSize(w, h) {
+    viewW = w;
+    viewH = h;
+    svg.setAttribute('width', w);
+    svg.setAttribute('height', h);
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    bgLayer.setAttribute('width', w);
+    bgLayer.setAttribute('height', h);
+    emptyHint.setAttribute('x', w / 2);
+    emptyHint.setAttribute('y', h / 2);
+}
+
+// ---------- Utilitários ----------
+function readNumber(input, fallback) {
+    const min = parseFloat(input.min);
+    const max = parseFloat(input.max);
+    let v = parseFloat(input.value);
+    if (!Number.isFinite(v)) v = fallback;
+    if (Number.isFinite(min)) v = Math.max(min, v);
+    if (Number.isFinite(max)) v = Math.min(max, v);
+    return v;
+}
+
+function clamp(v, min, max) {
+    return Math.min(max, Math.max(min, v));
+}
+
+function toSvgPoint(event) {
+    const pt = new DOMPoint(event.clientX, event.clientY);
     return pt.matrixTransform(svg.getScreenCTM().inverse());
 }
 
-let isBalloonMode = true;
-let numberCounter = 1;
-let numbers = [];
-let backgroundImage = null;
-let selectedShape = null;
-let dragIdx = null;
-let dragOffset = {x: 0, y: 0};
-
-function processImage(file) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        const img = new window.Image();
-        img.onload = function() {
-            // Defina limites máximos razoáveis para a área de edição
-            const maxWidth = 1200;
-            const maxHeight = 900;
-            
-            // Calcula a escala para garantir que a imagem caiba completamente ("contain")
-            // sem exceder a largura ou altura máxima, mantendo a proporção.
-            // Se a imagem for menor que os limites, mantém o tamanho original (scale 1).
-            const scale = Math.min(maxWidth / img.width, maxHeight / img.height, 1);
-            
-            const newWidth = Math.round(img.width * scale);
-            const newHeight = Math.round(img.height * scale);
-
-            const canvas = document.createElement('canvas');
-            canvas.width = newWidth;
-            canvas.height = newHeight;
-            const ctx = canvas.getContext('2d');
-            
-            // Desenha a imagem ocupando exatamente o tamanho do canvas (sem bordas extras)
-            ctx.drawImage(img, 0, 0, newWidth, newHeight);
-
-            // Ajusta o SVG para ter exatamente o tamanho da imagem final
-            svg.setAttribute('width', newWidth);
-            svg.setAttribute('height', newHeight);
-            svg.setAttribute('viewBox', `0 0 ${newWidth} ${newHeight}`);
-
-            backgroundImage = canvas.toDataURL('image/png');
-            renderSVG();
-        };
-        img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
+function isTyping(target) {
+    return target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
 }
 
-imageInput.addEventListener('change', (event) => {
-    const file = event.target.files[0];
-    if (file) {
-        processImage(file);
-    }
-});
+function updateButtons() {
+    undoButton.disabled = undoStack.length === 0;
+    deleteButton.disabled = selectedIdx === null;
+    clearButton.disabled = markers.length === 0;
+}
 
-cameraInput.addEventListener('change', (event) => {
-    const file = event.target.files[0];
-    if (file) {
-        processImage(file);
-    }
-});
+// ---------- Histórico (desfazer) ----------
+function pushHistory() {
+    undoStack.push(JSON.stringify({ markers, numberCounter }));
+    if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+    updateButtons();
+}
 
-// Alternar modo
-modeToggle.addEventListener('click', () => {
-    isBalloonMode = !isBalloonMode;
-    modeToggle.textContent = isBalloonMode ? 'Alternar para Círculos' : 'Alternar para Balões';
-    renderSVG();
-});
+function undo() {
+    if (!undoStack.length) return;
+    const state = JSON.parse(undoStack.pop());
+    markers = state.markers;
+    numberCounter = state.numberCounter;
+    setSelection(null);
+}
 
-// Limpar
-clearButton.addEventListener('click', () => {
-    numbers = [];
-    numberCounter = 1;
-    renderSVG();
-});
+// ---------- Renderização ----------
+function applyTextStyle(el, fontSize) {
+    el.setAttribute('fill', textColorInput.value);
+    el.setAttribute('font-size', fontSize);
+    el.setAttribute('font-family', FONT_FAMILY);
+    el.setAttribute('dominant-baseline', 'central');
+}
 
-// Adicionar marcador ao clicar no SVG
-svg.addEventListener('click', (event) => {
-    // Se clicou em um shape existente (retângulo OU texto do balão)
-    if (
-        (event.target.dataset && event.target.dataset.idx) ||
-        (event.target.previousSibling && event.target.previousSibling.dataset && event.target.previousSibling.dataset.idx)
-    ) {
-        // Descobre o índice correto
-        let idx = event.target.dataset && event.target.dataset.idx
-            ? event.target.dataset.idx
-            : event.target.previousSibling.dataset.idx;
-        selectShape(idx);
+function renderMarkers() {
+    markersLayer.replaceChildren();
+    const fontSize = readNumber(textSizeInput, 16);
+    const radius = readNumber(circleSizeInput, 28) / 2;
+    const strokeColor = textColorInput.value;
 
-        // Permite editar o texto do balão ao clicar (não só no duplo clique)
+    markers.forEach((m, idx) => {
+        const g = createSvgEl('g', {
+            class: idx === selectedIdx ? 'marker selected' : 'marker',
+            'data-idx': idx,
+            transform: `translate(${m.x} ${m.y})`
+        });
+        markersLayer.appendChild(g);
+
         if (isBalloonMode) {
-            const novoTexto = prompt('Editar texto do balão:', numbers[idx].description);
-            if (novoTexto !== null) {
-                numbers[idx].description = novoTexto;
-                renderSVG();
-            }
+            const text = createSvgEl('text', { x: BALLOON_PAD_X / 2 });
+            applyTextStyle(text, fontSize);
+            text.textContent = m.description || ' ';
+            g.appendChild(text);
+
+            const box = text.getBBox();
+            const width = box.width + BALLOON_PAD_X;
+            const height = Math.max(box.height, fontSize) + BALLOON_PAD_Y;
+            text.setAttribute('y', height / 2);
+
+            const rect = createSvgEl('rect', {
+                class: 'shape', width, height, rx: 8, ry: 8,
+                fill: m.color, stroke: strokeColor, 'stroke-width': 2
+            });
+            g.insertBefore(rect, text);
+        } else {
+            const circle = createSvgEl('circle', {
+                class: 'shape', cx: 0, cy: 0, r: radius,
+                fill: m.color, stroke: strokeColor, 'stroke-width': 2
+            });
+            const text = createSvgEl('text', { x: 0, y: 0, 'text-anchor': 'middle' });
+            applyTextStyle(text, fontSize);
+            text.textContent = m.number;
+            g.append(circle, text);
+        }
+    });
+
+    emptyHint.style.display = sourceCanvas ? 'none' : '';
+    updateButtons();
+}
+
+// ---------- Seleção e edição ----------
+function setSelection(idx) {
+    selectedIdx = idx;
+    colorEditPending = false;
+    shapeColorInput.value = idx === null ? defaultColor : markers[idx].color;
+    renderMarkers();
+}
+
+function addMarker(point) {
+    const number = numberCounter;
+    let description = `${number}- `;
+    if (isBalloonMode) {
+        const text = prompt('Digite o texto do balão:', description);
+        if (text === null) return; // cancelou: não cria o marcador
+        description = text;
+    }
+    pushHistory();
+    markers.push({ number, x: point.x, y: point.y, description, color: defaultColor });
+    numberCounter++;
+    renderMarkers();
+}
+
+function editMarkerText(idx) {
+    const current = markers[idx].description;
+    const text = prompt('Editar texto do balão:', current);
+    if (text === null || text === current) return;
+    pushHistory();
+    markers[idx].description = text;
+    renderMarkers();
+}
+
+function deleteSelected() {
+    if (selectedIdx === null) return;
+    pushHistory();
+    markers.splice(selectedIdx, 1);
+    // Renumera para manter a sequência; ajusta o prefixo "N-" dos balões
+    markers.forEach((m, i) => {
+        const n = i + 1;
+        if (m.number === n) return;
+        const prefix = `${m.number}-`;
+        if (m.description.startsWith(prefix)) {
+            m.description = `${n}-` + m.description.slice(prefix.length);
+        }
+        m.number = n;
+    });
+    numberCounter = markers.length + 1;
+    setSelection(null);
+}
+
+function clearMarkers() {
+    if (!markers.length) return;
+    pushHistory();
+    markers = [];
+    numberCounter = 1;
+    setSelection(null);
+}
+
+// ---------- Interação (mouse, caneta e toque via Pointer Events) ----------
+svg.addEventListener('pointerdown', (event) => {
+    if (pointer || event.button !== 0) return;
+    const g = event.target.closest('.marker');
+    const idx = g ? Number(g.dataset.idx) : null;
+    pointer = { id: event.pointerId, idx, g, startX: event.clientX, startY: event.clientY, moved: false };
+
+    if (idx !== null) {
+        const p = toSvgPoint(event);
+        pointer.offsetX = p.x - markers[idx].x;
+        pointer.offsetY = p.y - markers[idx].y;
+        // Captura garante que o arrasto termina mesmo soltando fora da imagem
+        svg.setPointerCapture(event.pointerId);
+        event.preventDefault();
+    }
+});
+
+svg.addEventListener('pointermove', (event) => {
+    if (!pointer || event.pointerId !== pointer.id || pointer.idx === null) return;
+    if (!pointer.moved) {
+        const dist = Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY);
+        if (dist < DRAG_THRESHOLD) return;
+        pointer.moved = true;
+        pushHistory();
+        pointer.g.classList.add('dragging');
+    }
+    const p = toSvgPoint(event);
+    const m = markers[pointer.idx];
+    m.x = clamp(p.x - pointer.offsetX, 0, viewW);
+    m.y = clamp(p.y - pointer.offsetY, 0, viewH);
+    // Atualiza só o marcador arrastado (sem redesenhar a imagem de fundo)
+    pointer.g.setAttribute('transform', `translate(${m.x} ${m.y})`);
+});
+
+svg.addEventListener('pointerup', (event) => {
+    if (!pointer || event.pointerId !== pointer.id) return;
+    const state = pointer;
+    pointer = null;
+
+    if (state.idx !== null) {
+        state.g.classList.remove('dragging');
+        if (svg.hasPointerCapture(event.pointerId)) svg.releasePointerCapture(event.pointerId);
+        if (state.moved) return;
+        if (state.idx === selectedIdx && isBalloonMode) {
+            editMarkerText(state.idx);
+        } else {
+            setSelection(state.idx);
         }
         return;
     }
 
-    // Se não clicou em shape, cria novo marcador
-    const loc = getSVGPoint(event);
-    const x = loc.x;
-    const y = loc.y;
-    numbers.push({
-        number: numberCounter,
-        x, y,
-        description: `${numberCounter}- `,
-        color: shapeColorInput.value
-    });
-    if (isBalloonMode) {
-        const novoTexto = prompt('Digite o texto do balão:', `${numberCounter}- `);
-        if (novoTexto !== null) {
-            numbers[numbers.length - 1].description = novoTexto;
-        }
+    // Clique em área vazia
+    const dist = Math.hypot(event.clientX - state.startX, event.clientY - state.startY);
+    if (dist >= DRAG_THRESHOLD) return;
+    if (selectedIdx !== null) {
+        setSelection(null);
+        return;
     }
-    numberCounter++;
-    renderSVG();
+    addMarker(toSvgPoint(event));
 });
 
-// Selecionar shape
-function selectShape(idx) {
-    selectedShape = parseInt(idx);
-    renderSVG();
-}
-
-// Editar cor do shape selecionado
-shapeColorInput.addEventListener('input', () => {
-    if (selectedShape !== null) {
-        numbers[selectedShape].color = shapeColorInput.value;
-        renderSVG();
-    }
+svg.addEventListener('pointercancel', (event) => {
+    if (!pointer || event.pointerId !== pointer.id) return;
+    if (pointer.g) pointer.g.classList.remove('dragging');
+    pointer = null;
 });
 
-// Editar texto do balão selecionado
-svg.addEventListener('dblclick', (event) => {
-    if (isBalloonMode && event.target.classList.contains('balloon-rect')) {
-        const idx = parseInt(event.target.dataset.idx);
-        const novoTexto = prompt('Editar texto do balão:', numbers[idx].description);
-        if (novoTexto !== null) {
-            numbers[idx].description = novoTexto;
-            renderSVG();
-        }
-    }
-});
-
-// Início do arrasto
-svg.addEventListener('mousedown', (event) => {
-    // Só inicia arrasto se clicar em shape existente
-    if (
-        (event.target.dataset && event.target.dataset.idx) ||
-        (event.target.previousSibling && event.target.previousSibling.dataset && event.target.previousSibling.dataset.idx)
-    ) {
-        let idx = event.target.dataset && event.target.dataset.idx
-            ? event.target.dataset.idx
-            : event.target.previousSibling.dataset.idx;
-        dragIdx = parseInt(idx);
-        const n = numbers[dragIdx];
-        const loc = getSVGPoint(event);
-        const mouseX = loc.x;
-        const mouseY = loc.y;
-        dragOffset.x = mouseX - n.x;
-        dragOffset.y = mouseY - n.y;
-        event.preventDefault();
-    }
-});
-
-// Arrastando
-svg.addEventListener('mousemove', (event) => {
-    if (dragIdx !== null) {
-        const loc = getSVGPoint(event);
-        const mouseX = loc.x;
-        const mouseY = loc.y;
-        numbers[dragIdx].x = mouseX - dragOffset.x;
-        numbers[dragIdx].y = mouseY - dragOffset.y;
-        renderSVG();
-    }
-});
-
-// Fim do arrasto
-svg.addEventListener('mouseup', () => {
-    dragIdx = null;
-});
-
-// Para dispositivos touch (opcional)
+// Impede a rolagem da página ao tocar num marcador (área vazia continua rolando)
 svg.addEventListener('touchstart', (event) => {
-    const touch = event.touches[0];
-    const target = document.elementFromPoint(touch.clientX, touch.clientY);
-    if (
-        (target.dataset && target.dataset.idx) ||
-        (target.previousSibling && target.previousSibling.dataset && target.previousSibling.dataset.idx)
-    ) {
-        let idx = target.dataset && target.dataset.idx
-            ? target.dataset.idx
-            : target.previousSibling.dataset.idx;
-        dragIdx = parseInt(idx);
-        const n = numbers[dragIdx];
-        const loc = getSVGPoint(event);
-        const touchX = loc.x;
-        const touchY = loc.y;
-        dragOffset.x = touchX - n.x;
-        dragOffset.y = touchY - n.y;
-        event.preventDefault();
-    }
-}, {passive: false});
+    if (event.target.closest && event.target.closest('.marker')) event.preventDefault();
+}, { passive: false });
 
-svg.addEventListener('touchmove', (event) => {
-    if (dragIdx !== null) {
-        const loc = getSVGPoint(event);
-        const touchX = loc.x;
-        const touchY = loc.y;
-        numbers[dragIdx].x = touchX - dragOffset.x;
-        numbers[dragIdx].y = touchY - dragOffset.y;
-        renderSVG();
+document.addEventListener('keydown', (event) => {
+    if (isTyping(event.target)) return;
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z') {
         event.preventDefault();
+        undo();
+    } else if ((event.key === 'Delete' || event.key === 'Backspace') && selectedIdx !== null) {
+        event.preventDefault();
+        deleteSelected();
+    } else if (event.key === 'Escape' && selectedIdx !== null) {
+        setSelection(null);
     }
-}, {passive: false});
-
-svg.addEventListener('touchend', () => {
-    dragIdx = null;
 });
 
-// Renderizar tudo
-function renderSVG() {
-    svg.innerHTML = '';
-    // Fundo
-    if (backgroundImage) {
-        let img = document.createElementNS('http://www.w3.org/2000/svg', 'image');
-        img.setAttributeNS('http://www.w3.org/1999/xlink', 'href', backgroundImage);
-        img.setAttribute('x', 0);
-        img.setAttribute('y', 0);
-        img.setAttribute('width', svg.width.baseVal.value);
-        img.setAttribute('height', svg.height.baseVal.value);
-        svg.appendChild(img);
+// ---------- Controles ----------
+shapeColorInput.addEventListener('input', () => {
+    if (selectedIdx === null) {
+        defaultColor = shapeColorInput.value;
+        return;
     }
-    // Shapes
-    numbers.forEach((n, idx) => {
-        if (isBalloonMode) {
-            // Medir o texto
-            let tempText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-            tempText.setAttribute('x', n.x + 10);
-            tempText.setAttribute('y', n.y + 24);
-            tempText.setAttribute('font-size', textSizeInput.value);
-            tempText.setAttribute('font-family', 'Segoe UI, Arial');
-            tempText.textContent = n.description;
-            svg.appendChild(tempText);
-            const bbox = tempText.getBBox();
-            svg.removeChild(tempText);
+    if (!colorEditPending) {
+        pushHistory();
+        colorEditPending = true;
+    }
+    markers[selectedIdx].color = shapeColorInput.value;
+    renderMarkers();
+});
+shapeColorInput.addEventListener('change', () => { colorEditPending = false; });
 
-            // Ajustar largura e altura do balão conforme texto
-            const paddingX = 20;
-            const paddingY = 16;
-            const rectWidth = bbox.width + paddingX;
-            const rectHeight = bbox.height + paddingY;
+[textColorInput, circleSizeInput, textSizeInput].forEach((input) => {
+    input.addEventListener('input', renderMarkers);
+});
 
-            let rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
-            rect.setAttribute('x', n.x);
-            rect.setAttribute('y', n.y);
-            rect.setAttribute('rx', 8);
-            rect.setAttribute('ry', 8);
-            rect.setAttribute('width', rectWidth);
-            rect.setAttribute('height', rectHeight);
-            rect.setAttribute('fill', n.color);
-            rect.setAttribute('stroke', textColorInput.value);
-            rect.setAttribute('stroke-width', 2);
-            rect.classList.add('balloon-rect');
-            rect.dataset.idx = idx;
-            if (selectedShape === idx) rect.classList.add('selected-shape');
-            svg.appendChild(rect);
+modeToggle.addEventListener('click', () => {
+    isBalloonMode = !isBalloonMode;
+    modeToggle.textContent = isBalloonMode ? 'Alternar para Círculos' : 'Alternar para Balões';
+    renderMarkers();
+});
 
-            let text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-            text.setAttribute('x', n.x + paddingX / 2);
-            text.setAttribute('y', n.y + rectHeight / 2 + bbox.height / 4);
-            text.setAttribute('fill', textColorInput.value);
-            text.setAttribute('font-size', textSizeInput.value);
-            text.setAttribute('font-family', 'Segoe UI, Arial');
-            text.textContent = n.description;
-            svg.appendChild(text);
-        } else {
-            // Círculo + número
-            let circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-            circle.setAttribute('cx', n.x);
-            circle.setAttribute('cy', n.y);
-            circle.setAttribute('r', circleSizeInput.value / 2);
-            circle.setAttribute('fill', n.color);
-            circle.setAttribute('stroke', textColorInput.value);
-            circle.setAttribute('stroke-width', 2);
-            circle.dataset.idx = idx;
-            if (selectedShape === idx) circle.classList.add('selected-shape');
-            svg.appendChild(circle);
+undoButton.addEventListener('click', undo);
+deleteButton.addEventListener('click', deleteSelected);
+clearButton.addEventListener('click', clearMarkers);
 
-            let text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-            text.setAttribute('x', n.x);
-            text.setAttribute('y', n.y + 6);
-            text.setAttribute('fill', textColorInput.value);
-            text.setAttribute('font-size', textSizeInput.value);
-            text.setAttribute('font-family', 'Segoe UI, Arial');
-            text.setAttribute('text-anchor', 'middle');
-            text.textContent = n.number;
-            svg.appendChild(text);
-        }
-    });
-}
-
-// Salvar SVG como PNG
-saveButton.addEventListener('click', () => {
-    const serializer = new XMLSerializer();
-    const svgString = serializer.serializeToString(svg);
-    const svgBlob = new Blob([svgString], {type: "image/svg+xml;charset=utf-8"});
-    const url = URL.createObjectURL(svgBlob);
-
-    const img = new window.Image();
-    img.onload = function() {
-        const canvas = document.createElement('canvas');
-        canvas.width = svg.width.baseVal.value;
-        canvas.height = svg.height.baseVal.value;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        const a = document.createElement('a');
-        a.download = 'imagem-com-elementos.png';
-        a.href = canvas.toDataURL('image/png');
-        a.click();
+// ---------- Carregar imagem ----------
+function loadImage(file) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
         URL.revokeObjectURL(url);
+        const w = img.naturalWidth;
+        const h = img.naturalHeight;
+
+        // Área de edição: cabe em MAX_VIEW_W x MAX_VIEW_H mantendo a proporção
+        const viewScale = Math.min(MAX_VIEW_W / w, MAX_VIEW_H / h, 1);
+        const vw = Math.round(w * viewScale);
+        const vh = Math.round(h * viewScale);
+
+        // Fonte em alta resolução para a exportação (limitada para não estourar memória)
+        const srcScale = Math.min(1, MAX_EXPORT_SIDE / Math.max(w, h), Math.sqrt(MAX_EXPORT_PIXELS / (w * h)));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(w * srcScale);
+        canvas.height = Math.round(h * srcScale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const keepAlpha = /png|gif|webp|svg/.test(file.type || '');
+        canvas.toBlob((blob) => {
+            if (!blob) {
+                alert('Não foi possível processar esta imagem.');
+                return;
+            }
+            if (backgroundUrl) URL.revokeObjectURL(backgroundUrl);
+            backgroundUrl = URL.createObjectURL(blob);
+            sourceCanvas = canvas;
+            bgLayer.setAttribute('href', backgroundUrl);
+            bgLayer.removeAttribute('display');
+            setViewSize(vw, vh);
+            renderMarkers();
+        }, keepAlpha ? 'image/png' : 'image/jpeg', 0.92);
+    };
+    img.onerror = () => {
+        URL.revokeObjectURL(url);
+        alert('Não foi possível abrir esta imagem.');
     };
     img.src = url;
-});
+}
 
-// Permitir colar imagem com Ctrl+V
+function handleFileInput(event) {
+    loadImage(event.target.files[0]);
+    event.target.value = ''; // permite escolher o mesmo arquivo de novo
+}
+imageInput.addEventListener('change', handleFileInput);
+cameraInput.addEventListener('change', handleFileInput);
+openImageButton.addEventListener('click', () => imageInput.click());
+cameraButton.addEventListener('click', () => cameraInput.click());
+
+// Colar com Ctrl+V
 document.addEventListener('paste', (event) => {
     const items = (event.clipboardData || window.clipboardData).items;
-    for (let i = 0; i < items.length; i++) {
-        if (items[i].type.indexOf('image') !== -1) {
-            const file = items[i].getAsFile();
-            processImage(file);
+    for (const item of items) {
+        if (item.type.startsWith('image/')) {
+            loadImage(item.getAsFile());
             event.preventDefault();
             break;
         }
     }
 });
 
-// Botão "Colar Imagem"
-pasteButton.addEventListener('click', () => {
+// Botão "Colar Imagem": usa a API de clipboard quando disponível
+pasteButton.addEventListener('click', async () => {
+    if (navigator.clipboard && navigator.clipboard.read) {
+        try {
+            const items = await navigator.clipboard.read();
+            for (const item of items) {
+                const type = item.types.find((t) => t.startsWith('image/'));
+                if (type) {
+                    loadImage(await item.getType(type));
+                    return;
+                }
+            }
+            alert('Não há imagem na área de transferência.');
+            return;
+        } catch (err) {
+            // permissão negada ou não suportado: cai no aviso abaixo
+        }
+    }
     alert('Use Ctrl+V para colar uma imagem copiada da área de transferência.');
 });
 
-// Copiar imagem para a área de transferência
-copyImageButton.addEventListener('click', () => {
-    const serializer = new XMLSerializer();
-    const svgString = serializer.serializeToString(svg);
-    const svgBlob = new Blob([svgString], {type: "image/svg+xml;charset=utf-8"});
-    const url = URL.createObjectURL(svgBlob);
-
-    const img = new window.Image();
-    img.onload = function() {
-        const canvas = document.createElement('canvas');
-        canvas.width = svg.width.baseVal.value;
-        canvas.height = svg.height.baseVal.value;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        canvas.toBlob(blob => {
-            if (navigator.clipboard && window.ClipboardItem) {
-                navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
-                    .then(() => alert('Imagem copiada para a área de transferência!'))
-                    .catch(() => alert('Não foi possível copiar a imagem.'));
-            } else {
-                alert('Seu navegador não suporta copiar imagens para a área de transferência.');
-            }
-        }, 'image/png');
-        URL.revokeObjectURL(url);
-    };
-    img.src = url;
+// Arrastar e soltar arquivo
+['dragenter', 'dragover'].forEach((type) => {
+    canvasWrapper.addEventListener(type, (event) => {
+        if (!event.dataTransfer || !Array.from(event.dataTransfer.types).includes('Files')) return;
+        event.preventDefault();
+        canvasWrapper.classList.add('drop-target');
+    });
+});
+['dragleave', 'drop'].forEach((type) => {
+    canvasWrapper.addEventListener(type, () => canvasWrapper.classList.remove('drop-target'));
+});
+canvasWrapper.addEventListener('drop', (event) => {
+    const file = event.dataTransfer && event.dataTransfer.files[0];
+    if (!file) return;
+    event.preventDefault();
+    if (file.type.startsWith('image/')) loadImage(file);
+    else alert('Solte um arquivo de imagem.');
 });
 
-// Inicializa SVG vazio
-renderSVG();
+// ---------- Exportação ----------
+function loadImageFromUrl(url) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = url;
+    });
+}
+
+function canvasToBlob(canvas) {
+    return new Promise((resolve, reject) => {
+        canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('toBlob falhou'))), 'image/png');
+    });
+}
+
+function getExportScale() {
+    const base = sourceCanvas ? sourceCanvas.width / viewW : 2;
+    const cap = Math.min(MAX_EXPORT_SIDE / Math.max(viewW, viewH), Math.sqrt(MAX_EXPORT_PIXELS / (viewW * viewH)));
+    return Math.max(1, Math.min(base, cap));
+}
+
+// Gera a imagem final na resolução original (marcadores escalados junto)
+async function renderExportCanvas() {
+    const scale = getExportScale();
+    const w = Math.round(viewW * scale);
+    const h = Math.round(viewH * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+
+    if (sourceCanvas) {
+        ctx.drawImage(sourceCanvas, 0, 0, w, h);
+    } else {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, w, h);
+    }
+
+    if (markers.length) {
+        const overlay = createSvgEl('svg', { width: w, height: h, viewBox: `0 0 ${viewW} ${viewH}` });
+        const layer = markersLayer.cloneNode(true);
+        layer.querySelectorAll('.selected').forEach((el) => el.classList.remove('selected'));
+        overlay.appendChild(layer);
+        const svgString = new XMLSerializer().serializeToString(overlay);
+        const url = URL.createObjectURL(new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' }));
+        try {
+            const img = await loadImageFromUrl(url);
+            ctx.drawImage(img, 0, 0, w, h);
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+    return canvas;
+}
+
+saveButton.addEventListener('click', async () => {
+    try {
+        const blob = await canvasToBlob(await renderExportCanvas());
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.download = 'imagem-com-elementos.png';
+        a.href = url;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+        alert('Não foi possível salvar a imagem.');
+    }
+});
+
+copyImageButton.addEventListener('click', () => {
+    if (!navigator.clipboard || !window.ClipboardItem) {
+        alert('Seu navegador não suporta copiar imagens para a área de transferência.');
+        return;
+    }
+    // A Promise é passada direto ao ClipboardItem para manter o gesto do usuário (exigência do Safari)
+    const blobPromise = renderExportCanvas().then(canvasToBlob);
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })])
+        .catch(() => blobPromise.then((blob) => navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])))
+        .then(() => alert('Imagem copiada para a área de transferência!'))
+        .catch(() => alert('Não foi possível copiar a imagem.'));
+});
+
+// ---------- Inicialização ----------
+setViewSize(800, 600);
+renderMarkers();
 </script>
 </body>
 </html>
