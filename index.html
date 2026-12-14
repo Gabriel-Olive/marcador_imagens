@@ -4,162 +4,234 @@
     <meta charset="UTF-8">
     <title>Pointly - Marque pontos e balões em imagens</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#2d3a4a">
+    <meta name="theme-color" content="#ffffff">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
     <link rel="apple-touch-icon" href="icon-192.png">
     <style>
+        /* Pointly: inspirado na folha de desenho técnico (balões de item + lista de peças) */
+        :root {
+            --papel: #f1f2f0;
+            --folha: #ffffff;
+            --grafite: #262a30;
+            --cinza: #5e646d;
+            --linha: #d3d6da;
+            --azul: #0000c8;
+            --azul-tinta: #ebebfa;
+            --selecao: #ff8a00;
+            --fonte: Bahnschrift, 'DIN Alternate', 'DIN Next', 'Roboto Condensed', sans-serif-condensed, 'Arial Narrow', sans-serif;
+        }
+        * { box-sizing: border-box; }
         body {
-            font-family: 'Segoe UI', Arial, sans-serif;
-            background: linear-gradient(120deg, #f5f7fa 0%, #c3cfe2 100%);
             margin: 0;
             min-height: 100vh;
+            background: var(--papel);
+            color: var(--grafite);
+            font-family: var(--fonte);
+            font-size: 15px;
+            line-height: 1.4;
         }
-        .container {
-            background: #fff;
-            border-radius: 16px;
-            box-shadow: 0 6px 32px rgba(0,0,0,0.10), 0 1.5px 4px rgba(0,0,0,0.03);
-            padding: 24px;
-            width: 96%;
-            max-width: 1800px;
-            margin: 20px auto;
-            box-sizing: border-box;
-        }
-        h1 {
-            font-size: 1.8rem;
-            font-weight: 600;
-            color: #2d3a4a;
-            margin-bottom: 12px;
-            letter-spacing: 0.5px;
-        }
-        .subtitle {
-            color: #46607a;
-            margin-top: -10px;
-            margin-bottom: 20px;
-            font-size: 1.1rem;
+        button, input, select, textarea { font: inherit; color: inherit; }
+        :focus-visible {
+            outline: 2px solid var(--azul);
+            outline-offset: 2px;
         }
 
-        /* ---------- Barra de ferramentas ---------- */
-        #controls {
-            margin-bottom: 8px;
+        /* ---------- Cabeçalho ---------- */
+        .topbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px 24px;
+            padding: 12px 20px;
+            background: var(--folha);
+            border-bottom: 1px solid var(--linha);
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-right: auto;
+        }
+        .brand svg { width: 34px; height: 34px; flex-shrink: 0; }
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 700;
+            font-stretch: 85%;
+            letter-spacing: -0.01em;
+            line-height: 1;
+        }
+        .tagline {
+            margin: 2px 0 0;
+            font-size: 0.85rem;
+            color: var(--cinza);
+        }
+        .file-actions {
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
-            align-items: flex-end;
+            align-items: center;
         }
-        .field {
-            display: flex;
-            flex-direction: column;
-            gap: 2px;
-            font-size: 0.75rem;
-            color: #46607a;
+        .file-actions .divider {
+            width: 1px;
+            align-self: stretch;
+            background: var(--linha);
+            margin: 0 4px;
         }
-        #controls input[type="color"] {
-            border: none;
-            width: 40px;
-            height: 36px;
-            border-radius: 8px;
+
+        /* ---------- Botões ---------- */
+        .action-button {
+            min-height: 36px;
+            padding: 6px 14px;
+            border: 1px solid var(--grafite);
+            border-radius: 3px;
+            background: var(--folha);
+            color: var(--grafite);
             cursor: pointer;
-            padding: 0;
-            background: none;
+            white-space: nowrap;
         }
-        #controls input[type="number"] {
-            width: 60px;
-            padding: 8px;
-            border-radius: 6px;
-            border: 1px solid #c3cfe2;
-            background: #f8fafc;
-            font-size: 0.95rem;
+        .action-button:hover { background: var(--papel); }
+        .action-button.primary {
+            background: var(--azul);
+            border-color: var(--azul);
+            color: #fff;
+            font-weight: 600;
+        }
+        .action-button.primary:hover { background: #0000a0; }
+        .action-button.quiet {
+            border-color: transparent;
+            background: transparent;
+            color: var(--cinza);
+            padding: 6px 10px;
+        }
+        .action-button.quiet:hover {
+            background: var(--papel);
+            color: var(--grafite);
+        }
+        .action-button:disabled,
+        .action-button:disabled:hover {
+            opacity: 0.4;
+            cursor: not-allowed;
+            background: transparent;
+        }
+        .action-button.primary:disabled { background: var(--azul); }
+
+        /* ---------- Barra de ferramentas ---------- */
+        #controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px 20px;
+            padding: 10px 20px;
+            border-bottom: 1px solid var(--linha);
         }
         .tool-group {
             display: flex;
-            border: 1px solid #2d3a4a;
-            border-radius: 8px;
-            overflow: hidden;
+            background: var(--folha);
+            border: 1px solid var(--grafite);
+            border-radius: 3px;
         }
         .tool-button {
-            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 38px;
+            padding: 4px 12px;
             border: none;
-            background: #fff;
-            color: #2d3a4a;
-            font: inherit;
-            font-size: 0.9rem;
+            background: transparent;
             cursor: pointer;
-            min-height: 36px;
         }
-        .tool-button + .tool-button {
-            border-left: 1px solid #2d3a4a;
+        .tool-button + .tool-button { border-left: 1px solid var(--linha); }
+        .tool-button svg {
+            width: 22px;
+            height: 22px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.6;
+            stroke-linecap: round;
+            stroke-linejoin: round;
         }
-        .tool-button:hover {
-            background: #e2e8f0;
-        }
+        .tool-button:hover { background: var(--papel); }
         .tool-button.active {
-            background: #2d3a4a;
+            background: var(--azul);
             color: #fff;
         }
-        .action-button {
-            padding: 8px 16px;
-            border-radius: 6px;
-            border: none;
-            background: #2d3a4a;
-            color: #fff;
-            font-family: inherit;
-            font-weight: 500;
-            font-size: 0.95rem;
-            margin: 0;
+        .style-fields {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            align-items: center;
+        }
+        .field {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            color: var(--cinza);
+        }
+        .field input[type="color"] {
+            width: 30px;
+            height: 30px;
+            padding: 0;
+            border: 1px solid var(--linha);
+            border-radius: 50%;
+            background: none;
             cursor: pointer;
-            transition: background 0.2s, opacity 0.2s;
-            flex-grow: 1;
-            text-align: center;
-            max-width: 200px;
-            min-height: 36px;
+            overflow: hidden;
         }
-        .action-button:hover, .action-button:focus-visible {
-            background: #46607a;
+        .field input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+        .field input[type="color"]::-webkit-color-swatch { border: none; border-radius: 50%; }
+        .field input[type="color"]::-moz-color-swatch { border: none; border-radius: 50%; }
+        .field input[type="number"] {
+            width: 56px;
+            padding: 5px 6px;
+            border: 1px solid var(--linha);
+            border-radius: 3px;
+            background: var(--folha);
+            color: var(--grafite);
         }
-        .action-button.secondary {
-            background: #e2e8f0;
-            color: #2d3a4a;
-        }
-        .action-button.secondary:hover, .action-button.secondary:focus-visible {
-            background: #cbd5e1;
-        }
-        .action-button:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
+        .edit-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2px;
+            margin-left: auto;
         }
         #hint {
-            font-size: 0.85rem;
-            color: #64748b;
-            margin: 0 0 12px;
+            margin: 0;
+            padding: 8px 20px 0;
+            font-size: 0.8rem;
+            color: var(--cinza);
+        }
+        #hint kbd {
+            font: inherit;
+            padding: 0 4px;
+            border: 1px solid var(--linha);
+            border-radius: 3px;
+            background: var(--folha);
         }
 
         /* ---------- Área de trabalho ---------- */
         .workspace {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) 320px;
-            gap: 16px;
+            grid-template-columns: minmax(0, 1fr) 340px;
+            gap: 20px;
             align-items: start;
+            padding: 12px 20px 20px;
         }
         #crop-bar {
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
             align-items: center;
-            background: #fff7e6;
-            border: 1px solid #f5c26b;
-            border-radius: 8px;
             padding: 8px 12px;
             margin-bottom: 8px;
+            background: #fff3d6;
+            border-left: 3px solid var(--selecao);
             font-size: 0.9rem;
-            color: #7a5200;
         }
-        #crop-bar[hidden] {
-            display: none;
-        }
-        #crop-bar .action-button {
-            flex-grow: 0;
-        }
+        #crop-bar[hidden] { display: none; }
+        #crop-bar span { margin-right: auto; }
         #canvas-wrapper {
             position: relative;
             width: fit-content;
@@ -167,16 +239,14 @@
             margin: 0 auto;
         }
         #canvas-wrapper.drop-target #svg-canvas {
-            outline: 3px dashed #46607a;
+            outline: 2px dashed var(--azul);
             outline-offset: 4px;
         }
         /* Tamanho de exibição definido via JS (fitCanvas) para caber inteiro na tela */
         #svg-canvas {
             display: block;
-            border-radius: 8px;
-            box-shadow: 0 2px 12px rgba(44,62,80,0.07);
-            background: #fff;
-            border: 1px solid #edf2f7;
+            background: var(--folha);
+            border: 1px solid var(--linha);
             cursor: crosshair;
             user-select: none;
             -webkit-user-select: none;
@@ -189,28 +259,25 @@
         #svg-canvas[data-tool="crop"] {
             touch-action: none;
         }
-        #svg-canvas.panning {
-            cursor: grabbing;
-        }
+        #svg-canvas.panning { cursor: grabbing; }
         [data-part] {
             cursor: grab;
             touch-action: none;
         }
-        [data-part="resize"] {
-            cursor: nwse-resize;
-        }
+        [data-part="resize"] { cursor: nwse-resize; }
         .item.selected .shape {
-            stroke: #007bff;
+            stroke: var(--selecao);
             stroke-width: 3;
         }
         .handle {
             fill: #fff;
-            stroke: #007bff;
+            stroke: var(--selecao);
             stroke-width: 2;
             vector-effect: non-scaling-stroke;
         }
         .empty-hint {
-            fill: #94a3b8;
+            fill: var(--cinza);
+            font-family: var(--fonte);
             font-size: 20px;
             pointer-events: none;
         }
@@ -219,191 +286,246 @@
             top: 8px;
             right: 8px;
             display: flex;
-            gap: 2px;
-            padding: 3px;
-            border-radius: 8px;
-            background: rgba(255,255,255,0.92);
-            box-shadow: 0 1px 6px rgba(0,0,0,0.18);
+            background: var(--folha);
+            border: 1px solid var(--grafite);
+            border-radius: 3px;
         }
         .zoom-controls button {
-            min-width: 34px;
+            min-width: 36px;
             height: 30px;
             border: none;
-            border-radius: 6px;
             background: transparent;
-            color: #2d3a4a;
-            font: inherit;
-            font-weight: 600;
+            font-variant-numeric: tabular-nums;
             cursor: pointer;
         }
-        .zoom-controls button:hover {
-            background: #e2e8f0;
-        }
+        .zoom-controls button + button { border-left: 1px solid var(--linha); }
+        .zoom-controls button:hover { background: var(--papel); }
 
-        /* ---------- Painel de marcações ---------- */
+        /* ---------- Lista de marcações (como a lista de peças do desenho) ---------- */
         .panel {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            padding: 12px;
             position: sticky;
             top: 12px;
             max-height: calc(100vh - 24px);
             display: flex;
             flex-direction: column;
-            box-sizing: border-box;
+            background: var(--folha);
+            border: 2px solid var(--grafite);
+        }
+        .panel-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            padding: 10px 12px;
+            border-bottom: 2px solid var(--grafite);
         }
         .panel h2 {
-            font-size: 1rem;
-            color: #2d3a4a;
-            margin: 0 0 8px;
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 700;
+        }
+        #item-count {
+            font-size: 0.85rem;
+            color: var(--cinza);
+            font-variant-numeric: tabular-nums;
+        }
+        .parts-cols {
+            display: grid;
+            grid-template-columns: 48px 1fr;
+            font-size: 0.8rem;
+            color: var(--cinza);
+            border-bottom: 1px solid var(--grafite);
+        }
+        .parts-cols span { padding: 4px 10px; }
+        .parts-cols span:first-child {
+            text-align: center;
+            border-right: 1px solid var(--grafite);
         }
         #empty-list {
-            font-size: 0.9rem;
-            color: #64748b;
             margin: 0;
+            padding: 16px 12px;
+            font-size: 0.9rem;
+            color: var(--cinza);
         }
         #item-list {
             list-style: none;
             margin: 0;
             padding: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
             overflow-y: auto;
         }
         .item-row {
-            background: #fff;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 8px;
+            display: grid;
+            grid-template-columns: 48px minmax(0, 1fr);
+            border-bottom: 1px solid var(--linha);
             cursor: pointer;
         }
-        .item-row.selected {
-            border-color: #007bff;
-            box-shadow: 0 0 0 2px rgba(0,123,255,0.2);
-        }
-        .row-head {
+        .item-row.selected { background: var(--azul-tinta); }
+        .num-cell {
             display: flex;
-            align-items: center;
-            gap: 6px;
+            justify-content: center;
+            padding-top: 8px;
+            border-right: 1px solid var(--grafite);
         }
+        .item-row.selected .num-cell { box-shadow: inset 3px 0 0 var(--azul); }
         .badge {
-            width: 26px;
-            height: 26px;
+            width: 28px;
+            height: 28px;
             border-radius: 50%;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            flex-shrink: 0;
-            font-size: 0.85rem;
-            font-weight: 600;
-            box-shadow: 0 0 0 1px #cbd5e1;
+            font-weight: 700;
+            font-size: 0.9rem;
+            font-variant-numeric: tabular-nums;
+        }
+        .row-body { padding: 6px 8px 8px 10px; }
+        .row-head {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 30px;
         }
         .row-head select {
-            font: inherit;
+            padding: 2px 4px;
+            border: 1px solid var(--linha);
+            border-radius: 3px;
+            background: var(--folha);
             font-size: 0.85rem;
-            padding: 3px;
-            border-radius: 6px;
-            border: 1px solid #c3cfe2;
-            background: #fff;
         }
-        .row-label {
-            font-size: 0.9rem;
-            color: #2d3a4a;
-        }
+        .row-label { font-size: 0.9rem; }
         .leader-toggle {
             display: flex;
             align-items: center;
-            gap: 3px;
-            font-size: 0.8rem;
-            color: #46607a;
+            gap: 4px;
+            font-size: 0.85rem;
+            color: var(--cinza);
             cursor: pointer;
         }
+        .leader-toggle input { accent-color: var(--azul); margin: 0; }
         .row-actions {
             margin-left: auto;
             display: flex;
-            gap: 2px;
         }
         .icon-button {
             width: 28px;
             height: 28px;
             border: none;
-            border-radius: 6px;
-            background: #e2e8f0;
-            color: #2d3a4a;
-            font-size: 0.9rem;
+            border-radius: 3px;
+            background: transparent;
+            color: var(--cinza);
             cursor: pointer;
         }
         .icon-button:hover {
-            background: #cbd5e1;
+            background: var(--papel);
+            color: var(--grafite);
         }
+        .icon-button[data-action="delete"]:hover { color: #b00020; }
         .icon-button:disabled {
-            opacity: 0.35;
+            opacity: 0.3;
             cursor: default;
+            background: transparent;
         }
         .item-row textarea {
+            display: block;
             width: 100%;
-            box-sizing: border-box;
-            margin-top: 6px;
-            padding: 6px;
-            font: inherit;
-            font-size: 0.9rem;
-            border-radius: 6px;
-            border: 1px solid #c3cfe2;
+            margin-top: 4px;
+            padding: 5px 6px;
+            border: 1px solid var(--linha);
+            border-radius: 3px;
+            background: var(--folha);
+            font-size: 0.95rem;
             resize: vertical;
         }
 
         @media (max-width: 900px) {
-            body {
-                background: #fff;
-                padding: 0;
-            }
-            .container {
+            .topbar, #controls { padding-left: 12px; padding-right: 12px; }
+            .tagline { display: none; }
+            /* Carregar em uma linha, exportar na outra */
+            .file-actions {
                 width: 100%;
-                max-width: 100%;
-                margin: 0;
-                border-radius: 0;
-                box-shadow: none;
-                padding: 12px;
-                min-height: 100vh;
+                display: grid;
+                grid-template-columns: repeat(6, 1fr);
             }
-            h1 {
-                font-size: 1.4rem;
-                text-align: center;
+            .file-actions .action-button { grid-column: span 2; padding: 6px 4px; }
+            #save-button, #copy-image-button { grid-column: span 3; }
+            .file-actions .divider { display: none; }
+            .tool-group { width: 100%; }
+            .tool-button { flex: 1; justify-content: center; padding: 4px 6px; }
+            .style-fields {
+                width: 100%;
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
             }
-            .action-button {
-                max-width: none;
-                font-size: 0.9rem;
+            .edit-actions {
+                width: 100%;
+                margin-left: 0;
+                display: grid;
+                grid-template-columns: 1fr 1fr;
             }
-            #controls {
-                gap: 6px;
-            }
-            .tool-group {
-                flex-grow: 1;
-            }
-            .tool-button {
-                flex-grow: 1;
-            }
+            #hint { display: none; }
             .workspace {
                 grid-template-columns: minmax(0, 1fr);
+                padding: 12px;
             }
             .panel {
                 position: static;
                 max-height: none;
             }
         }
+        @media (max-width: 420px) {
+            .tool-button span { display: none; }
+        }
     </style>
 </head>
 <body>
-<div class="container">
-    <h1>Pointly</h1>
-    <p class="subtitle">Marque, numere e destaque pontos em imagens de forma simples e elegante.</p>
-    <div id="controls">
+<header class="topbar">
+    <div class="brand">
+        <svg viewBox="0 0 512 512" aria-hidden="true">
+            <line x1="300" y1="212" x2="150" y2="380" stroke="#0000c8" stroke-width="22" stroke-linecap="round"/>
+            <circle cx="150" cy="380" r="30" fill="#0000c8"/>
+            <circle cx="320" cy="190" r="130" fill="#0000c8"/>
+            <text x="320" y="190" fill="#fff" font-family="Bahnschrift, Arial, sans-serif" font-size="170" font-weight="700" text-anchor="middle" dominant-baseline="central">1</text>
+        </svg>
+        <div>
+            <h1>Pointly</h1>
+            <p class="tagline">Numere e descreva peças em fotos e prints.</p>
+        </div>
+    </div>
+    <div class="file-actions">
+        <button id="open-image-button" class="action-button">Escolher imagem</button>
+        <button id="camera-button" class="action-button">Tirar foto</button>
+        <button id="paste-button" class="action-button">Colar imagem</button>
+        <span class="divider" aria-hidden="true"></span>
+        <button id="save-button" class="action-button primary">Salvar imagem</button>
+        <button id="copy-image-button" class="action-button">Copiar imagem</button>
+    </div>
+    <input type="file" id="image-input" accept="image/*" hidden>
+    <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
+</header>
+<div id="controls">
+    <div class="tool-group" role="group" aria-label="Ferramenta">
+        <button class="tool-button active" data-tool="balloon" title="Balão: toque no ponto">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="12" height="8" rx="2"/><path d="M11 11 4 20"/><circle cx="4" cy="20" r="1" fill="currentColor"/></svg>
+            <span>Balão</span>
+        </button>
+        <button class="tool-button" data-tool="circle" title="Círculo numerado: toque no ponto">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M11 9l1.5-1v8"/></svg>
+            <span>Círculo</span>
+        </button>
+        <button class="tool-button" data-tool="rect" title="Retângulo: arraste para desenhar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>
+            <span>Retângulo</span>
+        </button>
+        <button class="tool-button" data-tool="arrow" title="Seta: arraste do início até a ponta">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M11 5h8v8"/></svg>
+            <span>Seta</span>
+        </button>
+    </div>
+    <div class="style-fields">
         <label class="field">Cor
             <input type="color" id="shape-color" value="#0000c8">
         </label>
-        <label class="field">Contraste
+        <label class="field">Texto e contorno
             <input type="color" id="text-color" value="#ffffff">
         </label>
         <label class="field">Círculo
@@ -412,51 +534,43 @@
         <label class="field">Fonte
             <input type="number" id="text-size" min="8" max="40" value="16">
         </label>
-        <div class="tool-group" role="group" aria-label="Ferramenta">
-            <button class="tool-button active" data-tool="balloon">Balão</button>
-            <button class="tool-button" data-tool="circle">Círculo</button>
-            <button class="tool-button" data-tool="rect">Retângulo</button>
-            <button class="tool-button" data-tool="arrow">Seta</button>
-        </div>
-        <button id="open-image-button" class="action-button">Escolher Imagem</button>
-        <button id="camera-button" class="action-button">Tirar Foto</button>
-        <button id="paste-button" class="action-button">Colar Imagem</button>
-        <button id="crop-button" class="action-button secondary">Recortar</button>
-        <button id="undo-button" class="action-button secondary" title="Ctrl+Z">Desfazer</button>
-        <button id="delete-button" class="action-button secondary" title="Delete">Excluir Selecionado</button>
-        <button id="clear-button" class="action-button secondary">Limpar Tudo</button>
-        <button id="save-button" class="action-button">Salvar Imagem</button>
-        <button id="copy-image-button" class="action-button">Copiar Imagem</button>
-        <input type="file" id="image-input" accept="image/*" hidden>
-        <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
     </div>
-    <p id="hint">
-        Balão/Círculo: clique para adicionar • Retângulo/Seta: arraste para desenhar •
-        Arraste para mover; puxe a ponta da seta do balão até a peça • Ctrl + roda do mouse dá zoom, arraste o fundo para navegar •
-        Delete exclui • Esc desmarca • Ctrl+Z desfaz
-    </p>
-    <div class="workspace">
-        <div class="canvas-area">
-            <div id="crop-bar" hidden>
-                <span>Arraste sobre a imagem para escolher a área a manter.</span>
-                <button id="crop-apply" class="action-button">Aplicar Recorte</button>
-                <button id="crop-cancel" class="action-button secondary">Cancelar</button>
-            </div>
-            <div id="canvas-wrapper">
-                <svg id="svg-canvas" xmlns="http://www.w3.org/2000/svg"></svg>
-                <div class="zoom-controls">
-                    <button id="zoom-out" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
-                    <button id="zoom-reset" title="Ajustar à tela">100%</button>
-                    <button id="zoom-in" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
-                </div>
+    <div class="edit-actions">
+        <button id="crop-button" class="action-button quiet">Recortar</button>
+        <button id="undo-button" class="action-button quiet" title="Ctrl+Z">Desfazer</button>
+        <button id="delete-button" class="action-button quiet" title="Delete">Excluir selecionado</button>
+        <button id="clear-button" class="action-button quiet">Limpar tudo</button>
+    </div>
+</div>
+<p id="hint">
+    Toque para pôr um balão e arraste a ponta da seta até a peça. <kbd>Ctrl</kbd> + roda do mouse dá zoom,
+    <kbd>Delete</kbd> exclui, <kbd>Esc</kbd> desmarca, <kbd>Ctrl</kbd>+<kbd>Z</kbd> desfaz.
+</p>
+<div class="workspace">
+    <div class="canvas-area">
+        <div id="crop-bar" hidden>
+            <span>Arraste sobre a imagem para escolher a área que fica.</span>
+            <button id="crop-apply" class="action-button primary">Aplicar recorte</button>
+            <button id="crop-cancel" class="action-button">Cancelar</button>
+        </div>
+        <div id="canvas-wrapper">
+            <svg id="svg-canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+            <div class="zoom-controls">
+                <button id="zoom-out" title="Diminuir zoom" aria-label="Diminuir zoom">−</button>
+                <button id="zoom-reset" title="Ajustar à tela">100%</button>
+                <button id="zoom-in" title="Aumentar zoom" aria-label="Aumentar zoom">+</button>
             </div>
         </div>
-        <aside class="panel">
-            <h2>Marcações <span id="item-count"></span></h2>
-            <p id="empty-list">Nenhuma marcação ainda.</p>
-            <ol id="item-list"></ol>
-        </aside>
     </div>
+    <aside class="panel">
+        <div class="panel-head">
+            <h2>Lista de marcações</h2>
+            <span id="item-count"></span>
+        </div>
+        <div class="parts-cols" aria-hidden="true"><span>Nº</span><span>Descrição</span></div>
+        <p id="empty-list">Toque na imagem para criar o primeiro balão.</p>
+        <ol id="item-list"></ol>
+    </aside>
 </div>
 <script>
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -915,15 +1029,21 @@ function renderPanel() {
         li.className = idx === selectedIdx ? 'item-row selected' : 'item-row';
         li.dataset.idx = idx;
 
-        const head = document.createElement('div');
-        head.className = 'row-head';
-
+        // Coluna "Nº" (como na lista de peças de um desenho técnico)
+        const numCell = document.createElement('div');
+        numCell.className = 'num-cell';
         const badge = document.createElement('span');
         badge.className = 'badge';
         badge.style.background = item.color;
         badge.style.color = contrast;
         badge.textContent = isMarker(item) ? item.number : (item.type === 'rect' ? '▭' : '↗');
-        head.appendChild(badge);
+        numCell.appendChild(badge);
+        li.appendChild(numCell);
+
+        const body = document.createElement('div');
+        body.className = 'row-body';
+        const head = document.createElement('div');
+        head.className = 'row-head';
 
         if (isMarker(item)) {
             const select = document.createElement('select');
@@ -966,7 +1086,7 @@ function renderPanel() {
         addAction('down', '↓', 'Mover para baixo', idx === items.length - 1);
         addAction('delete', '✕', 'Excluir', false);
         head.appendChild(actions);
-        li.appendChild(head);
+        body.appendChild(head);
 
         if (isMarker(item)) {
             const textarea = document.createElement('textarea');
@@ -974,13 +1094,14 @@ function renderPanel() {
             textarea.value = item.description;
             textarea.placeholder = 'Descrição';
             textarea.setAttribute('aria-label', `Descrição do marcador ${item.number}`);
-            li.appendChild(textarea);
+            body.appendChild(textarea);
         }
+        li.appendChild(body);
         itemList.appendChild(li);
     });
 
     emptyList.hidden = items.length > 0;
-    itemCount.textContent = items.length ? `(${items.length})` : '';
+    itemCount.textContent = items.length ? `${items.length} ${items.length === 1 ? 'item' : 'itens'}` : '';
 }
 
 function highlightPanel() {

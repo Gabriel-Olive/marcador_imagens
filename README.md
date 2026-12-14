@@ -11,9 +11,9 @@ Funciona direto no navegador, sem instalação e sem servidor: tudo é processad
 ## Funcionalidades
 
 ### Carregar imagem
-- **Escolher Imagem**: abre um arquivo do computador/celular.
-- **Tirar Foto**: abre a câmera (no celular).
-- **Colar Imagem** ou **Ctrl+V**: cola uma imagem da área de transferência.
+- **Escolher imagem**: abre um arquivo do computador/celular.
+- **Tirar foto**: abre a câmera (no celular).
+- **Colar imagem** ou **Ctrl+V**: cola uma imagem da área de transferência.
 - **Arrastar e soltar** um arquivo sobre a área da imagem.
 
 A imagem é exibida inteira na tela, mantendo a proporção.
@@ -31,7 +31,7 @@ A imagem é exibida inteira na tela, mantendo a proporção.
 - No balão, arraste o **balão** para mover só o texto; arraste a **ponta da seta** para reposicioná-la na peça.
 - Retângulo e seta selecionados mostram alças para redimensionar / mover as pontas.
 
-### Painel de marcações (lateral)
+### Lista de marcações (lateral)
 - Lista todas as marcações na ordem.
 - **Descrição** editável em cada balão/círculo (aceita várias linhas).
 - Trocar o tipo (Balão ↔ Círculo) e ligar/desligar a **Seta** de cada marcador.
@@ -40,7 +40,7 @@ A imagem é exibida inteira na tela, mantendo a proporção.
 
 ### Aparência
 - **Cor**: cor da marcação. Com algo selecionado, altera só a marcação selecionada; sem seleção, define a cor das próximas.
-- **Contraste**: cor do texto e dos contornos (ajuda a destacar sobre qualquer fundo).
+- **Texto e contorno**: cor do texto e dos contornos (ajuda a destacar sobre qualquer fundo).
 - **Círculo**: tamanho dos círculos. **Fonte**: tamanho do texto.
 
 ### Zoom e navegação
@@ -49,11 +49,11 @@ A imagem é exibida inteira na tela, mantendo a proporção.
 - Com zoom, arraste o fundo (ou use o botão do meio do mouse) para navegar.
 
 ### Recortar
-**Recortar** → arraste sobre a área a manter → **Aplicar Recorte** (ou Enter). As marcações se ajustam; as que ficarem totalmente fora são removidas.
+**Recortar** → arraste sobre a área a manter → **Aplicar recorte** (ou Enter). As marcações se ajustam; as que ficarem totalmente fora são removidas.
 
 ### Exportar
-- **Salvar Imagem**: baixa um PNG.
-- **Copiar Imagem**: copia o PNG para a área de transferência.
+- **Salvar imagem**: baixa um PNG.
+- **Copiar imagem**: copia o PNG para a área de transferência.
 
 A exportação sai na **resolução original** da imagem (até 4096 px no lado maior), sempre inteira, independente do zoom.
 
