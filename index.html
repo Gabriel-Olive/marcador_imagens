@@ -401,7 +401,7 @@
     <p class="subtitle">Marque, numere e destaque pontos em imagens de forma simples e elegante.</p>
     <div id="controls">
         <label class="field">Cor
-            <input type="color" id="shape-color" value="#ff4d4f">
+            <input type="color" id="shape-color" value="#0000c8">
         </label>
         <label class="field">Contraste
             <input type="color" id="text-color" value="#ffffff">
@@ -464,7 +464,9 @@ const MAX_VIEW_W = 1200;          // tamanho máximo da área de edição
 const MAX_VIEW_H = 900;
 const MAX_EXPORT_SIDE = 4096;     // limite do lado maior na exportação
 const MAX_EXPORT_PIXELS = 16e6;   // limite de pixels do canvas (iOS)
-const DRAG_THRESHOLD = 4;         // px de tela antes de considerar arrasto
+const DRAG_THRESHOLD = 4;         // px de tela antes de considerar arrasto (mouse)
+const TOUCH_DRAG_THRESHOLD = 10;  // dedo treme mais que o mouse
+const MAX_PREVIEW_SIDE = 2048;    // imagem exibida na tela (a exportação usa a versão maior)
 const HISTORY_LIMIT = 100;
 const MAX_ZOOM = 8;
 const BALLOON_PAD_X = 20;
@@ -736,8 +738,8 @@ function drawArrow(parent, x1, y1, x2, y2, color, contrast) {
     const bx = x2 - ux * headLen;
     const by = y2 - uy * headLen;
     const points = `${x2},${y2} ${bx - uy * headW},${by + ux * headW} ${bx + uy * headW},${by - ux * headW}`;
-    createSvgEl('line', { x1, y1, x2: bx, y2: by, stroke: contrast, 'stroke-width': 5, 'stroke-linecap': 'round' }, parent);
-    createSvgEl('polygon', { points, fill: contrast, stroke: contrast, 'stroke-width': 3, 'stroke-linejoin': 'round' }, parent);
+    createSvgEl('line', { x1, y1, x2: bx, y2: by, stroke: contrast, 'stroke-width': 3.5, 'stroke-linecap': 'round' }, parent);
+    createSvgEl('polygon', { points, fill: contrast, stroke: contrast, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, parent);
     createSvgEl('line', { x1, y1, x2: bx, y2: by, stroke: color, 'stroke-width': 2.5, 'stroke-linecap': 'round' }, parent);
     createSvgEl('polygon', { points, fill: color }, parent);
 }
@@ -833,7 +835,7 @@ function renderMarker(g, item, style) {
 function renderRect(g, item, style) {
     createSvgEl('rect', {
         x: item.x, y: item.y, width: item.w, height: item.h, rx: 4,
-        fill: 'none', stroke: style.contrast, 'stroke-width': 6
+        fill: 'none', stroke: style.contrast, 'stroke-width': 4.5
     }, g);
     createSvgEl('rect', {
         'data-part': 'body', x: item.x, y: item.y, width: item.w, height: item.h, rx: 4,
@@ -1200,6 +1202,12 @@ function endPointer() {
 
 svg.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'touch') {
+        // Primeiro dedo de um novo gesto: descarta toques antigos que ficaram presos
+        // (ex.: a câmera abriu no meio do toque e o "pointerup" nunca chegou)
+        if (event.isPrimary) {
+            touchPoints.clear();
+            pinch = null;
+        }
         touchPoints.set(event.pointerId, { x: event.clientX, y: event.clientY });
         if (touchPoints.size === 2) {
             // Segundo dedo: vira gesto de pinça (zoom + navegação)
@@ -1213,7 +1221,7 @@ svg.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 && event.button !== 1) return;
 
     const p = toSvgPoint(event);
-    const base = { id: event.pointerId, startX: event.clientX, startY: event.clientY,
+    const base = { id: event.pointerId, touch: event.pointerType === 'touch', startX: event.clientX, startY: event.clientY,
         lastX: event.clientX, lastY: event.clientY, start: p, moved: false };
 
     if (event.button === 1) {
@@ -1251,7 +1259,7 @@ svg.addEventListener('pointermove', (event) => {
 
     if (!pointer.moved) {
         const dist = Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY);
-        if (dist < DRAG_THRESHOLD) return;
+        if (dist < (pointer.touch ? TOUCH_DRAG_THRESHOLD : DRAG_THRESHOLD)) return;
         pointer.moved = true;
         if (pointer.kind === 'drag') pushHistory();
         if (pointer.kind === 'empty' && svg.classList.contains('zoomed')) pointer.kind = 'pan';
@@ -1321,6 +1329,15 @@ svg.addEventListener('pointercancel', (event) => {
     if (touchPoints.size < 2) pinch = null;
     if (pointer && event.pointerId === pointer.id) endPointer();
 });
+
+// Ao sair da página (câmera, troca de app) os toques em andamento são perdidos
+function resetPointers() {
+    touchPoints.clear();
+    pinch = null;
+    if (pointer) endPointer();
+}
+document.addEventListener('visibilitychange', resetPointers);
+window.addEventListener('blur', resetPointers);
 
 // Evita a rolagem automática do botão do meio (usado para navegar)
 svg.addEventListener('mousedown', (event) => {
@@ -1480,12 +1497,24 @@ cropApplyButton.addEventListener('click', applyCrop);
 cropCancelButton.addEventListener('click', exitCrop);
 
 // ---------- Imagem de fundo ----------
+// A tela mostra uma cópia reduzida (leve para o celular); o canvas grande fica só para exportar
 function createBackground(canvas, w, h, keepAlpha) {
+    const k = Math.min(1, MAX_PREVIEW_SIDE / Math.max(canvas.width, canvas.height));
+    let preview = canvas;
+    if (k < 1) {
+        preview = document.createElement('canvas');
+        preview.width = Math.max(1, Math.round(canvas.width * k));
+        preview.height = Math.max(1, Math.round(canvas.height * k));
+        const ctx = preview.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(canvas, 0, 0, preview.width, preview.height);
+    }
     return new Promise((resolve, reject) => {
-        canvas.toBlob((blob) => {
+        preview.toBlob((blob) => {
+            if (preview !== canvas) preview.width = preview.height = 0; // libera a memória da cópia
             if (!blob) return reject(new Error('toBlob falhou'));
             resolve({ canvas, url: URL.createObjectURL(blob), w, h, keepAlpha });
-        }, keepAlpha ? 'image/png' : 'image/jpeg', 0.92);
+        }, keepAlpha ? 'image/png' : 'image/jpeg', 0.9);
     });
 }
 
@@ -1516,6 +1545,7 @@ function loadImage(file) {
         canvas.width = Math.round(w * srcScale);
         canvas.height = Math.round(h * srcScale);
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        img.src = ''; // libera a foto original decodificada (pesada no celular)
         const view = fitView(w, h);
         const keepAlpha = /png|gif|webp|svg/.test(file.type || '');
         createBackground(canvas, view.w, view.h, keepAlpha).then((next) => {
