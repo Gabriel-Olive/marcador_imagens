@@ -469,6 +469,7 @@ const HISTORY_LIMIT = 100;
 const MAX_ZOOM = 8;
 const BALLOON_PAD_X = 20;
 const BALLOON_PAD_Y = 12;
+const BALLOON_RADIUS = 8;
 const LEADER_OFFSET = { x: 30, y: -60 };
 const FONT_FAMILY = 'Segoe UI, Arial, sans-serif';
 const TYPE_LABELS = { balloon: 'Balão', circle: 'Círculo', rect: 'Retângulo', arrow: 'Seta' };
@@ -750,10 +751,37 @@ function textAttrs(style) {
     };
 }
 
+// Escolhe, entre o meio de cada lado e os 4 cantos arredondados, o ponto do balão mais próximo da ponta da seta
+function balloonAttachPoint(item, width, height) {
+    const inset = BALLOON_RADIUS * (1 - Math.SQRT1_2); // ponto sobre o arco do canto (45°)
+    const x0 = item.x;
+    const y0 = item.y;
+    const x1 = item.x + width;
+    const y1 = item.y + height;
+    const mx = item.x + width / 2;
+    const my = item.y + height / 2;
+    const candidates = [
+        [mx, y0], [mx, y1], [x0, my], [x1, my],                     // meio dos lados
+        [x0 + inset, y0 + inset], [x1 - inset, y0 + inset],         // cantos superiores
+        [x0 + inset, y1 - inset], [x1 - inset, y1 - inset]          // cantos inferiores
+    ];
+    let best = candidates[0];
+    let bestDist = Infinity;
+    for (const point of candidates) {
+        const dist = Math.hypot(item.ax - point[0], item.ay - point[1]);
+        if (dist < bestDist) {
+            bestDist = dist;
+            best = point;
+        }
+    }
+    return best;
+}
+
 function renderMarker(g, item, style) {
     const body = createSvgEl('g', { 'data-part': 'body', transform: `translate(${item.x} ${item.y})` }, g);
-    let cx = item.x;
-    let cy = item.y;
+    // Ponto de onde sai a seta de chamada
+    let startX = item.x;
+    let startY = item.y;
 
     if (item.type === 'balloon') {
         const lines = (item.description || ' ').split('\n');
@@ -771,12 +799,11 @@ function renderMarker(g, item, style) {
         const width = Math.max(box.width, style.fontSize / 2) + BALLOON_PAD_X;
         const height = lines.length * lineH + BALLOON_PAD_Y;
         const rect = createSvgEl('rect', {
-            class: 'shape', width, height, rx: 8, ry: 8,
+            class: 'shape', width, height, rx: BALLOON_RADIUS, ry: BALLOON_RADIUS,
             fill: item.color, stroke: style.contrast, 'stroke-width': 2
         });
         body.insertBefore(rect, text);
-        cx = item.x + width / 2;
-        cy = item.y + height / 2;
+        [startX, startY] = balloonAttachPoint(item, width, height);
     } else {
         createSvgEl('circle', {
             class: 'shape', cx: 0, cy: 0, r: style.radius,
@@ -784,13 +811,19 @@ function renderMarker(g, item, style) {
         }, body);
         const text = createSvgEl('text', { ...textAttrs(style), x: 0, y: 0, 'text-anchor': 'middle' }, body);
         text.textContent = item.number;
+        // Círculo: a seta sai da borda, na direção da ponta
+        const dist = Math.hypot(item.ax - item.x, item.ay - item.y);
+        if (dist > style.radius) {
+            startX = item.x + ((item.ax - item.x) / dist) * style.radius;
+            startY = item.y + ((item.ay - item.y) / dist) * style.radius;
+        }
     }
 
     if (item.leader) {
-        // Linha de chamada: sai do centro do marcador (fica por baixo) até a ponta
+        // Linha de chamada: da borda do marcador até a ponta (desenhada por baixo do marcador)
         const leader = createSvgEl('g');
         g.insertBefore(leader, body);
-        drawArrow(leader, cx, cy, item.ax, item.ay, item.color, style.contrast);
+        drawArrow(leader, startX, startY, item.ax, item.ay, item.color, style.contrast);
         createSvgEl('circle', {
             class: 'hit', 'data-part': 'anchor', cx: item.ax, cy: item.ay, r: 12, fill: 'transparent'
         }, g);
